@@ -32,9 +32,9 @@ from dataclasses import dataclass
 # from the repo root against `inference/...`); absolute import as a fallback
 # for a hypothetical script-mode invocation, mirroring inference/run.py.
 try:
-    from .pace import decide_for_pace, load_pace_from_env, split_pipeline_stages, verify_natively_streaming
+    from .pace import USING_EXTERNAL_PACE, PaceExecutor, decide_for_pace, load_pace_from_env, split_pipeline_stages, verify_natively_streaming
 except ImportError:  # pragma: no cover - script-mode fallback
-    from inference.pace import decide_for_pace, load_pace_from_env, split_pipeline_stages, verify_natively_streaming
+    from inference.pace import USING_EXTERNAL_PACE, PaceExecutor, decide_for_pace, load_pace_from_env, split_pipeline_stages, verify_natively_streaming
 
 # ---------------------------------------------------------------------------
 # Validation
@@ -384,7 +384,7 @@ def run_tool(
     stderr = ""
     decision = None
     stdin_pace = None
-    if engine is None:
+    if engine is None and not USING_EXTERNAL_PACE:
         # Opt-in PACE prefilter (GREPSEEK_PACE_DIR unset -> cmd_to_run
         # unchanged, byte-identical to today). Only on the single-file path:
         # ShardedSearchEngine.execute() has no way to accept stdin-fed input,
@@ -405,6 +405,22 @@ def run_tool(
         if exit_code == -1:
             timed_out = True
             stdout = f"[command timed out after {timeout}s]"
+    elif USING_EXTERNAL_PACE:
+        external_pace = load_pace_from_env()
+        options = {}
+        if external_pace is not None:
+            options.update(native_verify=_native_verify_enabled(), native_max_bytes=_native_verify_max_bytes())
+        result = PaceExecutor(external_pace, **options).execute(
+            cmd_to_run, cwd=corpus_dir, timeout=timeout, env=tool_env
+        )
+        if pace_stats is not None:
+            pace_stats.update(result.summary())
+            # Preserve grepseek's existing telemetry spelling.
+            pace_stats["executor"] = "native" if result.executor == "native" else "rg"
+        timed_out = result.timed_out
+        stdout = f"[command timed out after {timeout}s]" if timed_out else _decode_like_text_mode(result.stdout)
+        stderr = _decode_like_text_mode(result.stderr)
+        exit_code = result.returncode
     elif stdin_pace is not None:
         res = None
         native_used = False

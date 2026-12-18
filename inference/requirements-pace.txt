@@ -1,0 +1,2 @@
+# Optional standalone PACE backend, pinned to the reviewed initial source commit.
+pace-command-engine @ git+https://github.com/SiegAndy/PACE.git@1b9c70d64a6ae4a467f56017909dcc82363fc724

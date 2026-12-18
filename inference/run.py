@@ -47,7 +47,7 @@ try:
         load_flashrag_dataset,
         load_questions_file,
     )
-    from .pace import PACE_DIR_ENV_VAR, PaceStructure, StalePaceError
+    from .pace import PACE_DIR_ENV_VAR, USING_EXTERNAL_PACE, PaceStructure, StalePaceError
     from .scoring import aggregate, score
 except ImportError:  # pragma: no cover - script-mode fallback
     _here = os.path.dirname(os.path.abspath(__file__))
@@ -60,7 +60,7 @@ except ImportError:  # pragma: no cover - script-mode fallback
         load_flashrag_dataset,
         load_questions_file,
     )
-    from pace import PACE_DIR_ENV_VAR, PaceStructure, StalePaceError  # type: ignore
+    from pace import PACE_DIR_ENV_VAR, USING_EXTERNAL_PACE, PaceStructure, StalePaceError  # type: ignore
     from scoring import aggregate, score  # type: ignore
 
 
@@ -413,6 +413,10 @@ def main():
     # message instead of partway through a long run.
     if args.pace_dir:
         expected_corpus_path = os.path.join(args.corpus_dir, "wiki_corpus.jsonl")
+        native_setup = (
+            "python -m pip install --force-reinstall ../pace"
+            if USING_EXTERNAL_PACE else "bash inference/pace/_native/build.sh"
+        )
         try:
             _pace_check = PaceStructure.open(args.pace_dir, expected_corpus_path=expected_corpus_path)
         except StalePaceError as e:
@@ -423,7 +427,7 @@ def main():
             raise SystemExit(
                 f"--pace_dir {args.pace_dir!r} could not be opened: {e}\n"
                 "If this is about the native extension, build it with "
-                "`bash inference/pace/_native/build.sh` and retry."
+                f"`{native_setup}` and retry."
             )
         except OSError as e:
             raise SystemExit(f"--pace_dir {args.pace_dir!r} is unreadable: {e}")
@@ -432,7 +436,7 @@ def main():
             raise SystemExit(
                 f"--pace_dir {args.pace_dir!r} loaded, but its native extension is not "
                 "available (required for PACE's substring lookup). Build it with "
-                "`bash inference/pace/_native/build.sh` and retry."
+                f"`{native_setup}` and retry."
             )
         _pace_check.close()
         os.environ[PACE_DIR_ENV_VAR] = str(Path(args.pace_dir).resolve())

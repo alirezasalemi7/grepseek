@@ -69,6 +69,16 @@ suite. EM and F1 are reported separately (no combined metric).
 
 ## PACE — Pruned Adaptive Command Execution (optional speedup)
 
+The independent PACE package lives at [SiegAndy/PACE](https://github.com/SiegAndy/PACE).
+Install the reviewed source revision in the inference environment with
+`python -m pip install -r inference/requirements-pace.txt` from the GrepSeek root.
+For local development, `python -m pip install ../pace` uses the sibling checkout.
+Installation compiles the native library. Check selection with
+`python -c 'from inference.pace import USING_EXTERNAL_PACE; print(USING_EXTERNAL_PACE)'`.
+When installed, the adapter uses the external package and its generic executor;
+otherwise it retains the embedded implementation described below.
+The existing `--pace_dir` option and `GREPSEEK_PACE_*` settings remain supported.
+
 PACE builds a one-time, offline auxiliary structure over the corpus (a
 vocabulary suffix array + Elias-Fano-encoded posting lists + a separator-rank
 bitvector; no embeddings, no retraining) that lets
@@ -103,10 +113,10 @@ python -m inference.pace.build \
 bash inference/run_inference.sh ... --pace_dir /path/to/wiki_18_corpus/pace
 ```
 
-`--pace_dir` sets `GREPSEEK_PACE_DIR` for the worker process before it serves
+`--pace_dir` configures the selected PACE backend for the worker before it serves
 any request. `run.py` fails fast with an actionable message if the directory
 can't be opened, if the native library from step 1 hasn't been built (it
-tells you to run `bash inference/pace/_native/build.sh`), or if the
+tells you to reinstall the external package or build the embedded library), or if the
 structure's recorded corpus path doesn't resolve to the corpus file under
 `--corpus_dir`.
 

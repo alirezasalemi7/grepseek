@@ -1,13 +1,27 @@
-"""PACE: Pruned Adaptive Command Execution.
-
-A one-time, offline auxiliary structure (vocabulary suffix array +
-Elias-Fano posting lists + separator-rank bitvector) over a flat corpus,
-used to narrow literal `rg`/`grep` pipelines to candidate lines before the
-real command runs. PACE never produces output itself: it only ever
-narrows the input of the real pipeline, and the caller always falls back
-to running the original, unmodified command whenever narrowing cannot be
-proven safe. See `core` for the full correctness contract and cost model.
+"""Compatibility adapter for standalone PACE, with the embedded backend
+retained until external package installation is established.
 """
+import importlib
+import sys
+
+try:
+    if __name__ == "pace":
+        # Script-mode imports put inference/ first on sys.path, so importing
+        # pace again would return this partially initialized adapter.
+        raise ModuleNotFoundError("Script mode uses embedded PACE", name="pace")
+    _external = importlib.import_module("pace")
+except ModuleNotFoundError as exc:
+    if exc.name != "pace":
+        raise  # An installed package with a broken dependency must be fixed.
+    USING_EXTERNAL_PACE = False
+    PaceExecutor = None
+else:
+    USING_EXTERNAL_PACE = True
+    PaceExecutor = _external.PaceExecutor
+    core = _external.core
+    # Legacy imports and monkeypatches must see the same module and cache.
+    sys.modules[__name__ + ".core"] = core
+
 from .core import (
     PACE_DIR_ENV_VAR,
     PaceBudget,
@@ -40,4 +54,6 @@ __all__ = [
     "split_pipeline_stages",
     "verify_natively",
     "verify_natively_streaming",
+    "USING_EXTERNAL_PACE",
+    "PaceExecutor",
 ]
